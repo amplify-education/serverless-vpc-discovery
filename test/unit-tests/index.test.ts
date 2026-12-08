@@ -1,7 +1,6 @@
 "use strict";
 
 import chai = require("chai");
-import spies = require("chai-spies");
 import VPCPlugin from "../../src/index";
 import { VPCDiscovery } from "../../src/types";
 import Globals from "../../src/globals";
@@ -17,7 +16,6 @@ import { validateVPCDiscoveryConfig } from "../../src/validation";
 import { getValueFromTags, sleep, wildcardMatches } from "../../src/utils";
 
 const expect = chai.expect;
-chai.use(spies);
 
 const emptyData = require("./empty-data.json");
 const testData = require("./test-data.json");

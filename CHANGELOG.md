@@ -5,13 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html).
 
+## [9.0.0] - 2026-12-08
+
+### Changed
+
+- Dropped Node 20.x support; tested on Node 22.x, 24.x and 26.x
+- Updated dependencies, including TypeScript 6, ESLint 10, Mocha 12 and c8 12
+- Validation errors now attach the original error as `cause`
+
+### Removed
+
+- Dev dependencies `chai-spies`, `mocha-param`, `shelljs`, `randomstring` and their type packages
+
 ## [8.0.0] - 2026-02-24
 
 ### Changed
 
-- Dropped Node 20.x support
+- Dropped Node 18.x support
 - Updated packages
-
 
 ## [7.0.0] - 2026-02-18
 

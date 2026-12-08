@@ -61,7 +61,8 @@ class VPCPlugin {
         validateVPCDiscoveryConfig(vpcDiscovery);
       } catch (e) {
         throw new Error(
-          `The \`custom.vpcDiscovery\` is not configured correctly: \n${e} ` + " Please see README for proper setup."
+          `The \`custom.vpcDiscovery\` is not configured correctly: \n${e} ` + " Please see README for proper setup.",
+          { cause: e }
         );
       }
     }
