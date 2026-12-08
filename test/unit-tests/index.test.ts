@@ -126,6 +126,7 @@ describe("Given a vpc,", () => {
 
     const plugin = constructPlugin({});
     await plugin.initResources();
+    consoleOutput = [];
 
     const funcVPCDiscovery: VPCDiscovery = {
       vpcName: "test",
@@ -134,8 +135,8 @@ describe("Given a vpc,", () => {
 
     return await plugin.lambdaFunction.getFuncVPC("test", funcVPCDiscovery).then(() => {
       const expectedMessage = `VPC with tag key 'Name' and tag value '${funcVPCDiscovery.vpcName}' does not exist`;
-      expect(consoleOutput[1]).to.equal(initFuncMessage.replace(testFuncName, "test"));
-      expect(consoleOutput[2]).to.contain(expectedMessage);
+      expect(consoleOutput[0]).to.equal(initFuncMessage.replace(testFuncName, "test"));
+      expect(consoleOutput[1]).to.contain(expectedMessage);
     });
   });
 
@@ -202,12 +203,13 @@ describe("Given invalid input for ", () => {
 
     const plugin = constructPlugin({});
     await plugin.initResources();
+    consoleOutput = [];
 
     await plugin.lambdaFunction.getFuncVPC("test", funcVPCDiscovery).then(() => {
       const expectedMessage = `Subnets with vpc id '${vpcId}', tag key 'Name' and tag values '${funcVPCDiscovery.subnets[0].tagValues}' do not exist`;
-      expect(consoleOutput[1]).to.equal(initFuncMessage.replace(testFuncName, "test"));
-      expect(consoleOutput[2]).to.equal(foundFuncMessage);
-      expect(consoleOutput[3]).to.contain(expectedMessage);
+      expect(consoleOutput[0]).to.equal(initFuncMessage.replace(testFuncName, "test"));
+      expect(consoleOutput[1]).to.equal(foundFuncMessage);
+      expect(consoleOutput[2]).to.contain(expectedMessage);
     });
   });
 
@@ -219,12 +221,13 @@ describe("Given invalid input for ", () => {
 
     const plugin = constructPlugin({});
     await plugin.initResources();
+    consoleOutput = [];
 
     await plugin.lambdaFunction.getFuncVPC("test", funcVPCDiscovery).then(() => {
       const expectedMessage = `Security groups with vpc id '${vpcId}', names '${securityGroups[0].names[0]}' do not exist`;
-      expect(consoleOutput[1]).to.equal(initFuncMessage.replace(testFuncName, "test"));
-      expect(consoleOutput[2]).to.equal(foundFuncMessage);
-      expect(consoleOutput[3]).to.contain(expectedMessage);
+      expect(consoleOutput[0]).to.equal(initFuncMessage.replace(testFuncName, "test"));
+      expect(consoleOutput[1]).to.equal(foundFuncMessage);
+      expect(consoleOutput[2]).to.contain(expectedMessage);
     });
   });
 
@@ -249,12 +252,13 @@ describe("Given input missing in AWS for ", () => {
     };
     const plugin = constructPlugin({});
     await plugin.initResources();
+    consoleOutput = [];
 
     await plugin.lambdaFunction.getFuncVPC("test", funcVPCDiscovery).then(() => {
       const expectedMessage = `Subnets with vpc id '${vpcId}', tag key 'Name' and tag values 'missing_subnet' do not exist.`;
-      expect(consoleOutput[1]).to.equal(initFuncMessage.replace(testFuncName, "test"));
-      expect(consoleOutput[2]).to.equal(foundFuncMessage);
-      expect(consoleOutput[3]).to.contain(expectedMessage);
+      expect(consoleOutput[0]).to.equal(initFuncMessage.replace(testFuncName, "test"));
+      expect(consoleOutput[1]).to.equal(foundFuncMessage);
+      expect(consoleOutput[2]).to.contain(expectedMessage);
     });
   });
 
@@ -267,12 +271,13 @@ describe("Given input missing in AWS for ", () => {
 
     const plugin = constructPlugin({});
     await plugin.initResources();
+    consoleOutput = [];
 
     await plugin.lambdaFunction.getFuncVPC("test", funcVPCDiscovery).then(() => {
       const expectedMessage = "Security groups do not exist for the names";
-      expect(consoleOutput[1]).to.equal(initFuncMessage.replace(testFuncName, "test"));
-      expect(consoleOutput[2]).to.equal(foundFuncMessage);
-      expect(consoleOutput[3]).to.contain(expectedMessage);
+      expect(consoleOutput[0]).to.equal(initFuncMessage.replace(testFuncName, "test"));
+      expect(consoleOutput[1]).to.equal(foundFuncMessage);
+      expect(consoleOutput[2]).to.contain(expectedMessage);
     });
   });
 
@@ -293,12 +298,13 @@ describe("Catching errors in updateVpcConfig ", () => {
     });
     plugin.validateCustomVPCDiscoveryConfig();
     await plugin.initResources();
+    consoleOutput = [];
 
     await plugin.updateFunctionsVpcConfig().then(() => {
       const expectedErrorMessage = `VPC with tag key 'Name' and tag value '${vpc}' does not exist.`;
-      expect(consoleOutput[1]).to.equal(initMessage);
-      expect(consoleOutput[2]).to.equal(initFuncMessage);
-      expect(consoleOutput[3]).to.contain(expectedErrorMessage);
+      expect(consoleOutput[0]).to.equal(initMessage);
+      expect(consoleOutput[1]).to.equal(initFuncMessage);
+      expect(consoleOutput[2]).to.contain(expectedErrorMessage);
     });
   });
 
