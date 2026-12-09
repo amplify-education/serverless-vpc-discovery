@@ -42,7 +42,8 @@ export class LambdaFunction {
     } catch (e) {
       throw new Error(
         `Function '${funcName}' is not configured correctly: ${e} VPC not configured. ` +
-        "Please see the README for the proper setup."
+        "Please see the README for the proper setup.",
+        { cause: e }
       );
     }
 

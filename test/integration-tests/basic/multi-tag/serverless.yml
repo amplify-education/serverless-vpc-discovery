@@ -5,7 +5,7 @@ frameworkVersion: "4.4.11"
 
 provider:
   name: aws
-  runtime: nodejs20.x
+  runtime: nodejs24.x
   region: us-west-2
   endpointType: REGIONAL
   stage: test

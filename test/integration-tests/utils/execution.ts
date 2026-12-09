@@ -1,19 +1,18 @@
 "use strict";
 
-import shell from "shelljs";
+import { spawn } from "child_process";
+import fs = require("fs");
+import path = require("path");
 
 /**
  * Executes given shell command.
  */
-async function exec (cmd: string): Promise<string> {
+async function exec (cmd: string): Promise<void> {
   console.debug(`\tRunning command: ${cmd}`);
   return new Promise((resolve, reject) => {
-    shell.exec(cmd, { silent: false }, (errorCode, stdout, stderr) => {
-      if (errorCode === 0) {
-        return resolve(stdout);
-      }
-      return reject(stderr);
-    });
+    spawn(cmd, { shell: true, stdio: "inherit" })
+      .on("error", reject)
+      .on("close", (code) => code === 0 ? resolve() : reject(new Error(`Command exited with code ${code}: ${cmd}`)));
   });
 }
 
@@ -28,9 +27,10 @@ async function createTempDir (tempDir, folderName) {
   await exec(`mkdir -p ${tempDir}/node_modules/.bin`);
   await exec(`ln -s $(pwd) ${tempDir}/node_modules/`);
 
-  await exec(`ln -s $(pwd)/node_modules/serverless ${tempDir}/node_modules/`);
-  // link serverless to the bin directory so we can use $(npm bin) to get the path to serverless
-  await exec(`ln -s $(pwd)/node_modules/serverless/bin/serverless.js ${tempDir}/node_modules/.bin/serverless`);
+  const frameworkDir = path.resolve("node_modules", "serverless");
+  const bin = JSON.parse(fs.readFileSync(path.join(frameworkDir, "package.json"), "utf8")).bin.serverless;
+  await exec(`ln -s ${frameworkDir} ${tempDir}/node_modules/`);
+  await exec(`ln -s ${path.join(frameworkDir, bin)} ${tempDir}/node_modules/.bin/serverless`);
 }
 
 /**
