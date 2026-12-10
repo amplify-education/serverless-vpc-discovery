@@ -1,0 +1,50 @@
+# resolved values exposed through ${vpcDiscovery:...} variables
+service: svd-variables
+
+frameworkVersion: "4.4.11"
+
+provider:
+  name: aws
+  runtime: nodejs24.x
+  region: us-west-2
+  endpointType: REGIONAL
+  stage: test
+
+functions:
+  helloWorld:
+    handler: handler.helloWorld
+    environment:
+      VPC_ID: ${vpcDiscovery:vpcId}
+      SUBNET_IDS:
+        Fn::Join: [",", "${vpcDiscovery:subnetIds}"]
+      SECURITY_GROUP_IDS:
+        Fn::Join: [",", "${vpcDiscovery:securityGroupIds}"]
+      MAINTENANCE_SECURITY_GROUP_IDS:
+        Fn::Join: [",", "${vpcDiscovery(maintenance):securityGroupIds}"]
+  maintenance:
+    handler: handler.helloWorld
+    vpcDiscovery:
+      vpcName: ${env:TEST_VPC_NAME}
+      securityGroups:
+        - names:
+            - ${env:TEST_VPC_NAME}_maintenance
+
+plugins:
+  - serverless-vpc-discovery
+
+custom:
+  vpcDiscovery:
+    vpcName: ${env:TEST_VPC_NAME}
+    subnets:
+      - tagKey: Name
+        tagValues:
+          - ${env:TEST_VPC_NAME}_intranet_us-west-2a
+          - ${env:TEST_VPC_NAME}_intranet_us-west-2b
+          - ${env:TEST_VPC_NAME}_intranet_us-west-2c
+    securityGroups:
+      - names:
+          - ${env:TEST_VPC_NAME}_intranet
+
+package:
+  patterns:
+    - "!node_modules/**"

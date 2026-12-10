@@ -116,4 +116,26 @@ describe("Integration Tests", function () {
       }
     });
   }
+
+  it("Variables resolve to the discovered VPC config", async () => {
+    const funcName = (name: string) => `svd-variables-test-${name}`;
+    const sorted = (ids: string) => ids.split(",").sort();
+
+    await execution.createTempDir(TEMP_DIR, `${CONFIGS_FOLDER}/variables`);
+    try {
+      await execution.slsDeploy(TEMP_DIR);
+
+      const { Configuration: helloWorld } = await lambdaClient.getLambdaFunctionInfo(funcName("helloWorld"));
+      const { Configuration: maintenance } = await lambdaClient.getLambdaFunctionInfo(funcName("maintenance"));
+      const env = helloWorld.Environment.Variables;
+
+      expect(env.VPC_ID).to.equal(helloWorld.VpcConfig.VpcId);
+      expect(sorted(env.SUBNET_IDS)).to.eql([...helloWorld.VpcConfig.SubnetIds].sort());
+      expect(sorted(env.SECURITY_GROUP_IDS)).to.eql([...helloWorld.VpcConfig.SecurityGroupIds].sort());
+      expect(sorted(env.MAINTENANCE_SECURITY_GROUP_IDS)).to.eql([...maintenance.VpcConfig.SecurityGroupIds].sort());
+      expect(env.MAINTENANCE_SECURITY_GROUP_IDS).to.not.equal(env.SECURITY_GROUP_IDS);
+    } finally {
+      await execution.slsRemove(TEMP_DIR);
+    }
+  });
 });
