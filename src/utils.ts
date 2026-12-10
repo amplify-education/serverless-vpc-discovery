@@ -40,16 +40,17 @@ function isObjectEmpty (value: object): boolean {
   return Object.keys(value).length === 0;
 }
 
-function replaceAll (input: string, search: string, replace: string) {
-  return input.split(search).join(replace);
-}
+/**
+ * Matches a value against a pattern where `*` and `?` are wildcards (not matching `:`)
+ * and every other character, including regex syntax such as `(` or `.`, is literal.
+ */
+function wildcardMatches (pattern: string, value: string) {
+  const regexStr = pattern
+    .replace(/[.+^${}()|[\]\\]/g, "\\$&")
+    .replace(/\?/g, "[^:]")
+    .replace(/\*/g, "[^:]*");
 
-function wildcardMatches (inputArn: string, actualArn: string) {
-  const noColon = "[^:]";
-  const inputArnRegexStr = replaceAll(replaceAll(inputArn, "?", noColon), "*", `${noColon}*`);
-  const inputArnRegex = new RegExp(`^${inputArnRegexStr}$`);
-
-  return inputArnRegex.test(actualArn);
+  return new RegExp(`^${regexStr}$`).test(value);
 }
 
 function getValueFromTags (tags, tagKey) {

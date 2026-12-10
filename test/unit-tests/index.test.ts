@@ -635,6 +635,26 @@ describe("Utility functions", () => {
     expect(wildcardMatches("foo_?", "foo_12")).to.be.false;
   });
 
+  it("wildcardMatches treats regex characters in the pattern literally", () => {
+    expect(wildcardMatches("MySubnet (Primary)", "MySubnet (Primary)")).to.be.true;
+    for (const pattern of ["sub[1]", "a+b", "^start$", "x{2}", "a|b", "back\\slash"]) {
+      expect(wildcardMatches(pattern, pattern), pattern).to.be.true;
+    }
+    expect(wildcardMatches("a.b", "axb")).to.be.false;
+    expect(wildcardMatches("a|b", "a")).to.be.false;
+  });
+
+  it("wildcardMatches combines wildcards with literal regex characters", () => {
+    expect(wildcardMatches("MySubnet (*)", "MySubnet (Primary)")).to.be.true;
+    expect(wildcardMatches("MySubnet (*)", "MySubnet Primary")).to.be.false;
+    expect(wildcardMatches("v1.?", "v1.2")).to.be.true;
+  });
+
+  it("wildcardMatches wildcards do not match a colon", () => {
+    expect(wildcardMatches("arn*", "arn:aws")).to.be.false;
+    expect(wildcardMatches("arn:*", "arn:aws")).to.be.true;
+  });
+
   it("sleep resolves after delay", async () => {
     const start = Date.now();
     await sleep(0.01);
