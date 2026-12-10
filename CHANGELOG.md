@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html).
 
+## [9.1.1] - 2026-12-10
+
+### Fixed
+
+- Subnet tag values and security group names containing regex characters such as `(`, `[` or `.` now match literally; only `*` and `?` act as wildcards. Previously `MySubnet (Primary)` didn't match a subnet with that exact name, and `a.b` also matched `axb` ([#59](https://github.com/amplify-education/serverless-vpc-discovery/issues/59))
+
 ## [9.1.0] - 2026-12-09
 
 ### Added
