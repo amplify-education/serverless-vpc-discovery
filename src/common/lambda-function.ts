@@ -8,9 +8,10 @@ import { createHash } from "crypto";
 export class LambdaFunction {
   public ec2Wrapper: EC2Wrapper;
   private readonly basicVPCDiscovery?: VPCDiscovery;
-  private vpcIdsCache = {};
-  private subnetsIdsCache = {};
-  private SGIdsCache = {};
+  // Caches hold pending lookups so concurrent callers share one EC2 request.
+  private vpcIdsCache: Record<string, Promise<string>> = {};
+  private subnetsIdsCache: Record<string, Promise<string[]>> = {};
+  private SGIdsCache: Record<string, Promise<string[]>> = {};
 
   constructor (credentials: any, basicVPCDiscovery: VPCDiscovery) {
     this.ec2Wrapper = new EC2Wrapper(credentials);
@@ -61,10 +62,10 @@ export class LambdaFunction {
    * that were set in serverless config file
    * @returns {Promise<object>}
    */
-  private async getVpcConfig (vpcDiscovery: VPCDiscovery): Promise<VPC> {
-    const vpc: VPC = {};
+  public async getVpcConfig (vpcDiscovery: VPCDiscovery): Promise<VPC> {
     const vpcId = await this.getVPCId(vpcDiscovery.vpcName);
     Logging.logInfo(`Found VPC with id '${vpcId}'`);
+    const vpc: VPC = { vpcId };
 
     if (vpcDiscovery.subnets) {
       vpc.subnetIds = [];
@@ -92,10 +93,8 @@ export class LambdaFunction {
    * @returns {Promise<object>}
    */
   private async getVPCId (vpcName: string) {
-    if (this.vpcIdsCache[vpcName] === undefined) {
-      this.vpcIdsCache[vpcName] = await this.ec2Wrapper.getVpcId(vpcName);
-    }
-    return this.vpcIdsCache[vpcName];
+    this.vpcIdsCache[vpcName] ??= this.ec2Wrapper.getVpcId(vpcName);
+    return await this.vpcIdsCache[vpcName];
   }
 
   /**
@@ -104,10 +103,8 @@ export class LambdaFunction {
    */
   private async getVPCSubnets (vpcId: string, tagKey: string, tagValues: string[]) {
     const hash = createHash("md5").update(vpcId + tagKey + tagValues.join()).digest("hex");
-    if (!this.subnetsIdsCache[hash]) {
-      this.subnetsIdsCache[hash] = await this.ec2Wrapper.getSubnetIds(vpcId, tagKey, tagValues);
-    }
-    return this.subnetsIdsCache[hash];
+    this.subnetsIdsCache[hash] ??= this.ec2Wrapper.getSubnetIds(vpcId, tagKey, tagValues);
+    return await this.subnetsIdsCache[hash];
   }
 
   /**
@@ -116,9 +113,7 @@ export class LambdaFunction {
    */
   private async getVPCSecurityGroups (vpcId: string, names: string[], tagKey: string, tagValues: string[]) {
     const hash = createHash("md5").update(vpcId + (names || []).join() + tagKey + (tagValues || []).join()).digest("hex");
-    if (!this.SGIdsCache[hash]) {
-      this.SGIdsCache[hash] = await this.ec2Wrapper.getSecurityGroupIds(vpcId, names, tagKey, tagValues);
-    }
-    return this.SGIdsCache[hash];
+    this.SGIdsCache[hash] ??= this.ec2Wrapper.getSecurityGroupIds(vpcId, names, tagKey, tagValues);
+    return await this.SGIdsCache[hash];
   }
 }

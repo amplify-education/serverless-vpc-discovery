@@ -1,18 +1,23 @@
 "use strict";
 
-import { ServerlessInstance, VPCDiscovery, ServerlessUtils } from "./types";
+import { ServerlessInstance, VPCDiscovery, ServerlessUtils, VariableResolverArgs } from "./types";
 import { LambdaFunction } from "./common/lambda-function";
 import Globals from "./globals";
 import { validateVPCDiscoveryConfig } from "./validation";
 import { customProperties, functionProperties } from "./schema";
 import Logging from "./logging";
+import { isObjectEmpty } from "./utils";
 import { loadConfig } from "@smithy/node-config-provider";
 import { NODE_REGION_CONFIG_FILE_OPTIONS, NODE_REGION_CONFIG_OPTIONS } from "@smithy/config-resolver";
+
+const VARIABLE_ADDRESSES = ["vpcId", "subnetIds", "securityGroupIds"];
 
 class VPCPlugin {
   private serverless: ServerlessInstance;
   public hooks: object;
+  public configurationVariablesSources: object;
   public lambdaFunction: LambdaFunction;
+  private variablesLambdaFunction?: Promise<LambdaFunction>;
 
   constructor (serverless, options, v3Utils?: ServerlessUtils) {
     this.serverless = serverless;
@@ -27,6 +32,10 @@ class VPCPlugin {
     /* hooks are the actual code that will run when called */
     this.hooks = {
       "before:package:initialize": this.hookWrapper.bind(this, this.updateFunctionsVpcConfig)
+    };
+
+    this.configurationVariablesSources = {
+      vpcDiscovery: { resolve: this.resolveVariable.bind(this) }
     };
 
     serverless.configSchemaHandler.defineCustomProperties(customProperties);
@@ -94,23 +103,64 @@ class VPCPlugin {
    * Setup AWS resources
    */
   public async initResources (): Promise<void> {
-    // setup AWS resources
+    const baseVPCDiscovery = this.serverless.service.custom ? this.serverless.service.custom.vpcDiscovery : null;
+    this.lambdaFunction = await this.createLambdaFunction(baseVPCDiscovery);
+  }
+
+  private async createLambdaFunction (baseVPCDiscovery: VPCDiscovery): Promise<LambdaFunction> {
     await this.initSLSCredentials();
     await this.initAWSRegion();
 
-    const baseVPCDiscovery = this.serverless.service.custom ? this.serverless.service.custom.vpcDiscovery : null;
-    this.lambdaFunction = new LambdaFunction(Globals.credentials, baseVPCDiscovery);
+    const lambdaFunction = new LambdaFunction(Globals.credentials, baseVPCDiscovery);
 
     // start of the legacy AWS SDK V2 creds support
     // TODO: remove it in case serverless will add V3 support
     try {
-      await this.lambdaFunction.ec2Wrapper.getVpcs();
+      await lambdaFunction.ec2Wrapper.getVpcs();
     } catch (error) {
       if (error.message.includes("Could not load credentials from any providers")) {
         Globals.credentials = this.serverless.providers.aws.getCredentials();
-        this.lambdaFunction = new LambdaFunction(Globals.credentials, baseVPCDiscovery);
+        return new LambdaFunction(Globals.credentials, baseVPCDiscovery);
       }
     }
+    return lambdaFunction;
+  }
+
+  /**
+   * Resolves `${vpcDiscovery:<address>}` and `${vpcDiscovery(<function name>):<address>}` variables.
+   * Errors are thrown rather than logged so an unresolvable variable stops the command.
+   */
+  public async resolveVariable ({ address, params, resolveConfigurationProperty }: VariableResolverArgs) {
+    if (!VARIABLE_ADDRESSES.includes(address)) {
+      throw new Error(`Unknown address '${address}'. Use one of: ${VARIABLE_ADDRESSES.join(", ")}.`);
+    }
+    const funcName = params?.[0];
+    const source = funcName ? `function '${funcName}'` : "`custom.vpcDiscovery`";
+
+    const vpcDiscovery: VPCDiscovery = Object.assign({}, await resolveConfigurationProperty(["custom", "vpcDiscovery"]));
+    if (funcName) {
+      if (!this.serverless.service.functions?.[funcName]) {
+        throw new Error(`Function '${funcName}' is not defined.`);
+      }
+      const funcVPCDiscovery = await resolveConfigurationProperty(["functions", funcName, "vpcDiscovery"]);
+      if (funcVPCDiscovery === false) {
+        throw new Error(`VPC discovery is disabled for ${source}.`);
+      }
+      Object.assign(vpcDiscovery, funcVPCDiscovery);
+    }
+    if (isObjectEmpty(vpcDiscovery)) {
+      throw new Error(`No VPC discovery config found for ${source}.`);
+    }
+    this.updateVPCDiscoveryConfigCompatibility(vpcDiscovery);
+    validateVPCDiscoveryConfig(vpcDiscovery);
+
+    this.variablesLambdaFunction ??= this.createLambdaFunction(null);
+    const vpc = await (await this.variablesLambdaFunction).getVpcConfig(vpcDiscovery);
+    if (vpc[address] === undefined) {
+      const option = address === "subnetIds" ? "subnets" : "securityGroups";
+      throw new Error(`'${address}' cannot be resolved: no \`${option}\` configured for ${source}.`);
+    }
+    return { value: vpc[address] };
   }
 
   /**

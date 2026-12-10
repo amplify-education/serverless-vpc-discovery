@@ -19,6 +19,7 @@ export interface VPCDiscovery {
 }
 
 export interface VPC {
+  vpcId?: string;
   subnetIds?: string[];
   securityGroupIds?: string[];
 }
@@ -61,6 +62,13 @@ export interface ServerlessInstance {
     log (str: string, entity?: string),
     consoleLog (str: any),
   };
+}
+
+// https://www.serverless.com/framework/docs/guides/plugins/custom-variables
+export interface VariableResolverArgs {
+  address: string;
+  params?: string[];
+  resolveConfigurationProperty (keys: string[]): Promise<any>;
 }
 
 export interface ServerlessOptions {

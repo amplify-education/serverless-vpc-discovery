@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html).
 
+## [9.1.0] - 2026-12-09
+
+### Added
+
+- `vpcDiscovery` variable source: `${vpcDiscovery:vpcId}`, `${vpcDiscovery:subnetIds}` and `${vpcDiscovery:securityGroupIds}` resolve the discovered IDs from `custom.vpcDiscovery`, and `${vpcDiscovery(<function name>):<address>}` from a function's merged config ([#93](https://github.com/amplify-education/serverless-vpc-discovery/issues/93))
+
+### Changed
+
+- Concurrent lookups for the same VPC, subnets or security groups share one EC2 request
+
 ## [9.0.0] - 2026-12-08
 
 ### Changed

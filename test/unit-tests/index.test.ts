@@ -740,3 +740,82 @@ describe("No custom config", () => {
     consoleOutput = [];
   });
 });
+
+describe("Variable source", () => {
+  const baseConfig = { vpcName: vpc, subnets };
+  const funcConfig = { withGroups: { vpcDiscovery: { vpcName: vpc, securityGroups } }, disabled: { vpcDiscovery: false } };
+  let EC2ClientMock;
+
+  const resolveVariable = (address: string, params?: string[], plugin = constructPlugin(baseConfig, funcConfig)) => {
+    const config = { custom: { vpcDiscovery: baseConfig }, functions: funcConfig };
+    const resolveConfigurationProperty = async (keys: string[]) => keys.reduce((obj, key) => obj?.[key], config);
+    return plugin.resolveVariable({ address, params, resolveConfigurationProperty });
+  };
+
+  const rejectionOf = async (promise: Promise<unknown>): Promise<Error> => {
+    try {
+      await promise;
+    } catch (e) {
+      return e;
+    }
+    throw new Error("Expected the promise to reject");
+  };
+
+  beforeEach(() => {
+    EC2ClientMock = mockClient(EC2Client);
+    EC2ClientMock.on(DescribeVpcsCommand).resolves(testData);
+    EC2ClientMock.on(DescribeSubnetsCommand).resolves(testData);
+    EC2ClientMock.on(DescribeSecurityGroupsCommand).resolves(testData);
+  });
+
+  it("registers the vpcDiscovery source", () => {
+    const plugin = constructPlugin({});
+    expect(plugin.configurationVariablesSources).to.have.property("vpcDiscovery");
+  });
+
+  it("resolves values from custom.vpcDiscovery", async () => {
+    expect(await resolveVariable("vpcId")).to.eql({ value: vpcId });
+    expect(await resolveVariable("subnetIds")).to.eql({ value: ["subnet-test-1", "subnet-test-2", "subnet-test-3"] });
+  });
+
+  it("merges the function config over custom.vpcDiscovery", async () => {
+    expect(await resolveVariable("securityGroupIds", ["withGroups"])).to.eql({ value: ["sg-test"] });
+    expect(await resolveVariable("subnetIds", ["withGroups"])).to.eql({
+      value: ["subnet-test-1", "subnet-test-2", "subnet-test-3"]
+    });
+  });
+
+  it("throws when the requested ids are not configured", async () => {
+    const error = await rejectionOf(resolveVariable("securityGroupIds"));
+    expect(error.message).to.contain("no `securityGroups` configured for `custom.vpcDiscovery`");
+  });
+
+  it("throws for an unknown address", async () => {
+    expect((await rejectionOf(resolveVariable("vpcName"))).message).to.contain("Unknown address 'vpcName'");
+  });
+
+  it("throws for an undefined function", async () => {
+    expect((await rejectionOf(resolveVariable("vpcId", ["missing"]))).message).to.contain("'missing' is not defined");
+  });
+
+  it("throws for a function with vpcDiscovery disabled", async () => {
+    expect((await rejectionOf(resolveVariable("vpcId", ["disabled"]))).message).to.contain("disabled");
+  });
+
+  it("throws instead of returning nothing when the VPC does not exist", async () => {
+    EC2ClientMock.on(DescribeVpcsCommand).resolves(emptyData);
+    expect((await rejectionOf(resolveVariable("vpcId"))).message).to.contain("does not exist");
+  });
+
+  it("reuses one EC2 client and its cache across variables", async () => {
+    const plugin = constructPlugin(baseConfig, funcConfig);
+    await Promise.all([resolveVariable("vpcId", undefined, plugin), resolveVariable("subnetIds", undefined, plugin)]);
+    await resolveVariable("vpcId", undefined, plugin);
+    // one credentials probe plus one VPC lookup for the shared vpcName
+    expect(EC2ClientMock.commandCalls(DescribeVpcsCommand)).to.have.length(2);
+  });
+
+  afterEach(() => {
+    consoleOutput = [];
+  });
+});

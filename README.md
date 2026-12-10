@@ -44,6 +44,35 @@ For each lambda function.
 > the `securityGroupIds`. Take a look
 > at [official documentation](https://www.serverless.com/framework/docs/providers/aws/guide/functions#vpc-configuration).
 
+## Referencing discovered values
+
+The plugin provides a `vpcDiscovery` [variable source](https://www.serverless.com/framework/docs/guides/plugins/custom-variables),
+so the discovered IDs can be used anywhere in `serverless.yml`, for example in CloudFormation resources:
+
+| Variable | Value |
+|---|---|
+| `${vpcDiscovery:vpcId}` | VPC ID from `custom.vpcDiscovery` |
+| `${vpcDiscovery:subnetIds}` | List of subnet IDs from `custom.vpcDiscovery` |
+| `${vpcDiscovery:securityGroupIds}` | List of security group IDs from `custom.vpcDiscovery` |
+| `${vpcDiscovery(<function name>):<address>}` | The same values for a function's `vpcDiscovery`, merged over `custom.vpcDiscovery` |
+
+```yaml
+resources:
+  Resources:
+    ExampleEndpoint:
+      Type: AWS::EC2::VPCEndpoint
+      Properties:
+        VpcId: ${vpcDiscovery:vpcId}
+        SubnetIds: ${vpcDiscovery:subnetIds}
+        SecurityGroupIds: ${vpcDiscovery(example3):securityGroupIds}
+        ServiceName: com.amazonaws.${aws:region}.sqs
+        VpcEndpointType: Interface
+```
+
+The lists are arrays; use `Fn::Join` where a string is needed. A variable that can't be resolved stops the command
+with an error, for example when the VPC doesn't exist, the function has `vpcDiscovery: false`, or the requested
+`subnets`/`securityGroups` aren't configured. Don't use these variables inside `vpcDiscovery` configs.
+
 # About Amplify
 
 Amplify builds innovative and compelling digital educational products that empower teachers and students across the
